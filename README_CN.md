@@ -2,15 +2,16 @@
 
 [English](README.md) | [中文](README_CN.md)
 
-一个完全本地、自包含的**当前会话模型指纹自测** skill，适用于 omp 及兼容的编程代理。
+一个支持**联网自动更新 + 离线回退**的**当前会话模型指纹自测** skill，适用于 omp 及兼容的编程代理。
 
 它测的是**本对话当前轮直接生成数字的主模型**，用于自检当前实际响应的模型或排查会话中途是否疑似换模；**不用于**指定中转站跑分。
 
 ## 特性
 
-- **完全离线、自包含**：内置 `lmfpd-sdk`（`vendor/lmfpd-sdk`）和 Dubias 离线参考库（`data/`），不访问任何外部服务。
+- **参考库自动更新**：调用 `lmfpd-sdk` 原生的 `loadDetector()`，默认从 `lm.ikale.io/data/` 和 `cdn.jsdmirror.com/npm/lmfpd-data@latest/` 拉取并缓存 Dubias 最新参考库（24 小时 TTL 后台静默刷新）。
+- **离线自动回退**：内置 `lmfpd-sdk`（`vendor/lmfpd-sdk`）和本地参考库快照（`data/`）；断网或上游 schema 不兼容时自动回退到本地快照。
 - **不调用其他模型**：生成 3 道数字选择题目，由当前主模型直接作答，并在本地完成评分。
-- **覆盖 83 个参考模型 / 16 个家族**（`built_at: 2026-12-17T10:18:43.421Z`）：
+- **内置快照覆盖 83 个参考模型 / 16 个家族**（`built_at: 2026-12-17T10:18:43.421Z`）：
   `Amazon Ergo`、`Claude`、`DeepSeek`、`GLM`、`GPT`、`Gemini`、`Grok`、`Hunyuan`、`Kimi`、`MiMo`、`MiniMax`、`Muse`、`Qwen`、`SWE`、`Seed`、`Step`。
 
 ## 环境要求
@@ -34,11 +35,12 @@ git clone https://github.com/aixinjueluolaoba/whoami-skill.git ~/.omp/agent/skil
 
 执行流程：
 
-1. **取题**：在持久 JS `eval` 中通过 `vendor/lmfpd-sdk` 和 `data/` 生成 3 道题目。
+1. **加载检测器并取题**：在持久 JS `eval` 中调用 `sdk.loadDetector()`（24h TTL 自动更新缓存，失败时自动回退本地 `data/`），生成 3 道题目。
 2. **作答**：由当前主模型按题序直接独立选数（禁止调用子代理、复制上下文、用程序生成或修整数字、或挑最好的一轮）。
 3. **本地评分**：调用 `detector.analyze(samples, { strict: true })`，仅报告：
    - 首选型号
    - Dubias 置信度
+   - 参考库来源（`online-cache` / `local-fallback`）与构建时间（`builtAt`）
    - 与本对话上次有效结果的差异（若有）
 
 若评分返回 `not_model` 或 `unscorable`，则标为未判定并说明原因。

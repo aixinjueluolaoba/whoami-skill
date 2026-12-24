@@ -2,15 +2,16 @@
 
 [English](README.md) | [中文](README_CN.md)
 
-A completely local, self-contained **session model fingerprint self-test** skill for omp and compatible coding agents.
+A **session model fingerprint self-test** skill for omp and compatible coding agents, with online auto-updating reference data and bundled offline fallback.
 
 It tests the primary model generating replies in the **current conversation**—useful for checking which model is actually responding or spotting a possible mid-session model swap. It is **not** a proxy/relay benchmark tool.
 
 ## Highlights
 
-- **100% offline & self-contained**: bundles `lmfpd-sdk` (`vendor/lmfpd-sdk`) and the Dubias offline reference bank (`data/`). No external network requests are made.
+- **Auto-updating reference bank**: uses `lmfpd-sdk`'s built-in `loadDetector()` to fetch and cache the latest Dubias reference bank (from `lm.ikale.io/data/` and `cdn.jsdmirror.com/npm/lmfpd-data@latest/`) with a 24-hour TTL background refresh.
+- **Offline fallback included**: bundles `lmfpd-sdk` (`vendor/lmfpd-sdk`) and a local Dubias snapshot (`data/`). If download fails or the upstream schema requires a newer SDK, it falls back to the bundled bank automatically.
 - **No external model calls**: generates 3 number-selection challenges, asks the active main model to answer directly, and scores the raw outputs locally.
-- **83 reference models / 16 families** (`built_at: 2026-12-17T10:18:43.421Z`):
+- **Bundled snapshot: 83 reference models / 16 families** (`built_at: 2026-12-17T10:18:43.421Z`):
   `Amazon Ergo`, `Claude`, `DeepSeek`, `GLM`, `GPT`, `Gemini`, `Grok`, `Hunyuan`, `Kimi`, `MiMo`, `MiniMax`, `Muse`, `Qwen`, `SWE`, `Seed`, `Step`.
 
 ## Requirements
@@ -34,11 +35,12 @@ Ask the agent in the current session to run the `whoami` skill (for example, "ru
 
 Under the hood, the skill performs 3 steps:
 
-1. **Generate 3 challenges** in persistent JS `eval` using `vendor/lmfpd-sdk` and `data/`.
+1. **Load the detector & generate 3 challenges** in persistent JS `eval` using `sdk.loadDetector()` (auto-updating cache with 24h TTL, falling back to bundled `data/` on error).
 2. **Collect raw model outputs** directly from the active main model (no subagents, no copying context, no programmatic number generation, no cherry-picking).
 3. **Score locally** with `detector.analyze(samples, { strict: true })` and report:
    - Top predicted model
    - Dubias confidence
+   - Reference bank source & `builtAt` timestamp
    - Difference from the previous valid result in this session (if any)
 
 If scoring returns `not_model` or `unscorable`, the result is reported as undetermined with the reason.
